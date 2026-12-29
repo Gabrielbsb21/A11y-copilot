@@ -57,6 +57,7 @@ cargo run -p a11y-cli -- scan "https://example.com" --fail-on serious
 ## Verificação Local
 
 ```bash
+node scripts/check-no-comments.mjs
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

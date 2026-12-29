@@ -1,5 +1,3 @@
-//! Command-line entrypoint for A11y Copilot.
-
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -14,7 +12,6 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 const EXIT_CODE_FINDINGS_THRESHOLD: u8 = 2;
 const DEFAULT_TIMEOUT_SECS: u64 = 30;
 
-/// Rust-first accessibility engineering copilot.
 #[derive(Debug, Parser)]
 #[command(
     name = "a11y",
@@ -28,33 +25,39 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// Scan a URL (`http://`, `https://`, or `file://`) for accessibility findings.
+    #[command(about = "Scan a URL (http://, https://, or file://) for accessibility findings")]
     Scan(ScanArgs),
 }
 
 #[derive(Debug, Args)]
 struct ScanArgs {
-    /// Target URL to analyze (supports `http://`, `https://`, and `file://`).
+    #[arg(help = "Target URL to analyze (supports http://, https://, and file://)")]
     target: String,
 
-    /// Output format written to `stdout`.
-    #[arg(long, value_enum, default_value_t = OutputFormat::Terminal)]
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = OutputFormat::Terminal,
+        help = "Output format written to stdout"
+    )]
     format: OutputFormat,
 
-    /// Maximum execution time in seconds for the browser runner subprocess.
     #[arg(
         long,
         default_value_t = DEFAULT_TIMEOUT_SECS,
-        value_parser = clap::value_parser!(u64).range(1..)
+        value_parser = clap::value_parser!(u64).range(1..),
+        help = "Maximum execution time in seconds for the browser runner subprocess"
     )]
     timeout_secs: u64,
 
-    /// Explicit path to `browser/playwright-runner/src/scan.ts`.
-    #[arg(long)]
+    #[arg(long, help = "Explicit path to browser/playwright-runner/src/scan.ts")]
     runner_path: Option<PathBuf>,
 
-    /// Return exit code 2 when any finding has this severity or higher.
-    #[arg(long, value_enum)]
+    #[arg(
+        long,
+        value_enum,
+        help = "Return exit code 2 when any finding has this severity or higher"
+    )]
     fail_on: Option<SeverityThreshold>,
 }
 
@@ -104,7 +107,6 @@ async fn run<W: Write>(cli: Cli, writer: &mut W) -> Result<ExitCode> {
 }
 
 async fn run_scan<W: Write>(args: ScanArgs, writer: &mut W) -> Result<ExitCode> {
-    // Validate the target domain invariant before locating or spawning any browser subprocess.
     let target = ScanTarget::new(&args.target).context("invalid scan target")?;
 
     let timeout = Duration::from_secs(args.timeout_secs);

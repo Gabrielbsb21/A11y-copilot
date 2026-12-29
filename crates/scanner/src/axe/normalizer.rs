@@ -1,5 +1,3 @@
-//! Translates raw `axe-core` runner payloads into canonical [`a11y_core::Finding`] values.
-
 use a11y_core::{Category, ElementContext, Evidence, Finding, Severity};
 
 use crate::axe::contract::{AxeNodeDto, RunnerSuccessPayload};
@@ -7,7 +5,6 @@ use crate::engine::{EngineError, EngineScanOutput};
 
 const DEFAULT_ENGINE_NAME: &str = "axe-core";
 
-/// Normalizes a validated [`RunnerSuccessPayload`] into [`EngineScanOutput`].
 pub(crate) fn normalize_response(
     payload: RunnerSuccessPayload,
 ) -> Result<EngineScanOutput, EngineError> {

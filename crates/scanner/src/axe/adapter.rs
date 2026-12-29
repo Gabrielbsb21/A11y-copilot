@@ -1,5 +1,3 @@
-//! Subprocess adapter executing `browser/playwright-runner` over versioned JSON (`stdin`/`stdout`).
-
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -22,19 +20,14 @@ const NODE_BIN_ENV: &str = "A11Y_NODE_BIN";
 const DEFAULT_TIMEOUT_SECS: u64 = 30;
 const SUBPROCESS_GRACE_PERIOD: Duration = Duration::from_secs(5);
 
-/// Configuration for [`AxeEngineAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AxeEngineConfig {
-    /// Path or binary name for Node.js (defaults to `A11Y_NODE_BIN` or `"node"`).
     pub node_binary: PathBuf,
-    /// Path to `browser/playwright-runner/src/scan.ts`.
     pub runner_script: PathBuf,
-    /// Maximum time allowed for the runner subprocess to complete.
     pub timeout: Duration,
 }
 
 impl AxeEngineConfig {
-    /// Constructs a configuration with an explicit runner script path and default timeout.
     #[must_use]
     pub fn new(runner_script: impl Into<PathBuf>) -> Self {
         Self {
@@ -44,14 +37,6 @@ impl AxeEngineConfig {
         }
     }
 
-    /// Discovers the Playwright runner script using the precedence:
-    /// 1. `explicit_runner_path` (CLI flag)
-    /// 2. `A11Y_RUNNER_PATH` environment variable
-    /// 3. `browser/playwright-runner/src/scan.ts` walking up from current directory
-    /// 4. `browser/playwright-runner/src/scan.ts` walking up from the current executable
-    ///
-    /// # Errors
-    /// Returns [`EngineError::RunnerNotFound`] if no valid runner script file is found.
     pub fn discover(
         explicit_runner_path: Option<PathBuf>,
         timeout: Duration,
@@ -118,14 +103,12 @@ fn search_ancestors(start: &Path) -> Option<PathBuf> {
     None
 }
 
-/// [`AccessibilityEngine`] adapter that delegates browser execution to `browser/playwright-runner`.
 #[derive(Debug, Clone)]
 pub struct AxeEngineAdapter {
     config: AxeEngineConfig,
 }
 
 impl AxeEngineAdapter {
-    /// Creates a new [`AxeEngineAdapter`] from the given [`AxeEngineConfig`].
     #[must_use]
     pub const fn new(config: AxeEngineConfig) -> Self {
         Self { config }
@@ -213,8 +196,6 @@ impl AccessibilityEngine for AxeEngineAdapter {
         }
 
         if !output.status.success() {
-            // If the runner emitted a structured contract response before exiting non-zero,
-            // surface that typed error rather than a generic process crash.
             if !stdout.trim().is_empty()
                 && let Err(
                     err @ (EngineError::RunnerReportedError { .. }
@@ -236,8 +217,6 @@ impl AccessibilityEngine for AxeEngineAdapter {
 }
 
 fn outer_process_timeout(inner_timeout: Duration) -> Duration {
-    // Allow Playwright a bounded grace period to close Chromium cleanly and emit a
-    // structured `TIMEOUT` response before Rust hard-kills the subprocess.
     let grace = if inner_timeout >= SUBPROCESS_GRACE_PERIOD {
         SUBPROCESS_GRACE_PERIOD
     } else {
@@ -476,7 +455,7 @@ mod tests {
     #[test]
     fn discover_prefers_explicit_path_and_rejects_missing_explicit_path()
     -> Result<(), Box<dyn std::error::Error>> {
-        let script = TempScript::new("// stub")?;
+        let script = TempScript::new("export {};")?;
         let discovered =
             AxeEngineConfig::discover(Some(script.path.clone()), Duration::from_secs(12))?;
         assert_eq!(discovered.runner_script, script.path);

@@ -1,19 +1,14 @@
-//! Structured JSON report formatter.
-
 use a11y_core::{Finding, ScanReport, SeveritySummary};
 use serde::Serialize;
 
 use crate::{ReportError, ReportFormatter};
 
-/// Schema version emitted by [`JsonReporter`].
 pub const JSON_REPORT_SCHEMA_VERSION: &str = "1.0";
 
-/// Formats [`ScanReport`] values as pretty-printed, schema-versioned JSON.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JsonReporter;
 
 impl JsonReporter {
-    /// Creates a new [`JsonReporter`].
     #[must_use]
     pub const fn new() -> Self {
         Self

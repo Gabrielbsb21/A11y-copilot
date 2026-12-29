@@ -1,21 +1,14 @@
-//! Orchestration across one or more pluggable [`AccessibilityEngine`] implementations.
-
 use a11y_core::{Finding, ScanReport, ScanTarget};
 use tracing::{debug, info};
 
 use crate::engine::{AccessibilityEngine, EngineError};
 
-/// Executes configured [`AccessibilityEngine`] instances and assembles a deterministic [`ScanReport`].
 #[derive(Debug)]
 pub struct ScanOrchestrator {
     engines: Vec<Box<dyn AccessibilityEngine>>,
 }
 
 impl ScanOrchestrator {
-    /// Creates a new [`ScanOrchestrator`] with one or more engines.
-    ///
-    /// # Errors
-    /// Returns [`EngineError::NoEnginesConfigured`] if `engines` is empty.
     pub fn new(engines: Vec<Box<dyn AccessibilityEngine>>) -> Result<Self, EngineError> {
         if engines.is_empty() {
             return Err(EngineError::NoEnginesConfigured);
@@ -24,10 +17,6 @@ impl ScanOrchestrator {
         Ok(Self { engines })
     }
 
-    /// Runs all registered engines against `target` and returns a deterministically ordered [`ScanReport`].
-    ///
-    /// # Errors
-    /// Propagates any [`EngineError`] returned by a configured engine.
     pub async fn scan(&self, target: &ScanTarget) -> Result<ScanReport, EngineError> {
         info!(
             target = target.as_str(),

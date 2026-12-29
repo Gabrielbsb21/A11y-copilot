@@ -1,18 +1,13 @@
-//! Human-readable terminal report formatter.
-
 use std::fmt::Write as _;
 
 use a11y_core::{Category, Finding, ScanReport, Severity};
 
 use crate::{ReportError, ReportFormatter};
 
-/// Formats [`ScanReport`] values for terminal output, visually separating
-/// deterministic [`a11y_core::Evidence`] from probabilistic [`a11y_core::AiInterpretation`] (ADR 0002).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TerminalReporter;
 
 impl TerminalReporter {
-    /// Creates a new [`TerminalReporter`].
     #[must_use]
     pub const fn new() -> Self {
         Self

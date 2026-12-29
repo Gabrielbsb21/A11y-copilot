@@ -1,16 +1,9 @@
-//! Versioned JSON contract (`1.0`) between `crates/scanner` and `browser/playwright-runner`.
-//!
-//! All types in this module remain `pub(crate)` so third-party schemas never leak into
-//! the public domain or reporter crates (ADR 0001).
-
 use serde::{Deserialize, Serialize};
 
 use crate::engine::EngineError;
 
-/// Version of the `stdin`/`stdout` JSON contract spoken with `browser/playwright-runner`.
 pub(crate) const CONTRACT_VERSION: &str = "1.0";
 
-/// Payload written to `browser/playwright-runner` over `stdin`.
 #[derive(Debug, Serialize)]
 pub(crate) struct RunnerRequest<'a> {
     pub(crate) contract_version: &'static str,
@@ -18,13 +11,11 @@ pub(crate) struct RunnerRequest<'a> {
     pub(crate) timeout_ms: u64,
 }
 
-/// Engine version metadata returned by the runner.
 #[derive(Debug, Deserialize)]
 pub(crate) struct EngineMetadataDto {
     pub(crate) name: String,
 }
 
-/// Affected DOM node inside an `axe-core` violation.
 #[derive(Debug, Deserialize)]
 pub(crate) struct AxeNodeDto {
     #[serde(default)]
@@ -35,7 +26,6 @@ pub(crate) struct AxeNodeDto {
     pub(crate) failure_summary: Option<String>,
 }
 
-/// Raw `axe-core` violation payload returned by the runner.
 #[derive(Debug, Deserialize)]
 pub(crate) struct AxeViolationDto {
     pub(crate) id: String,
@@ -51,14 +41,12 @@ pub(crate) struct AxeViolationDto {
     pub(crate) nodes: Vec<AxeNodeDto>,
 }
 
-/// Structured error payload returned by the runner when `status == "error"`.
 #[derive(Debug, Deserialize)]
 pub(crate) struct RunnerErrorDetailDto {
     pub(crate) code: String,
     pub(crate) message: String,
 }
 
-/// Flexible raw envelope parsed before checking contract version and status.
 #[derive(Debug, Deserialize)]
 struct RawRunnerResponse {
     contract_version: String,
@@ -73,7 +61,6 @@ struct RawRunnerResponse {
     error: Option<RunnerErrorDetailDto>,
 }
 
-/// Validated success payload extracted from [`RawRunnerResponse`].
 #[derive(Debug)]
 pub(crate) struct RunnerSuccessPayload {
     pub(crate) page_title: Option<String>,
@@ -81,7 +68,6 @@ pub(crate) struct RunnerSuccessPayload {
     pub(crate) violations: Vec<AxeViolationDto>,
 }
 
-/// Parses and validates a raw JSON response produced on the runner's `stdout`.
 pub(crate) fn parse_runner_response(
     raw_stdout: &str,
     raw_stderr: &str,

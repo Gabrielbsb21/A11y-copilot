@@ -11,6 +11,10 @@
    - Use Rust 1.99+ (`edition = "2024"`) for core domain, CLI, orchestration, reporting, and evaluation.
    - Use Node.js 26 LTS (`browser/playwright-runner`) behind explicit versioned JSON contracts over `stdin`/`stdout`.
 
+4. **Self-Documenting Code (No Comments)**:
+   - Do not write comments (`//`, `///`, `//!`, `/* */`) in `.rs`, `.ts`, `.js`, or `.mjs` source files. Express intent through types, naming, `docs/adr/`, and `specs/`.
+   - Enforced automatically by `node scripts/check-no-comments.mjs`.
+
 ## Development Cycle
 
 Every feature follows this engineering and learning workflow:
@@ -27,6 +31,7 @@ Every feature follows this engineering and learning workflow:
 Before opening a pull request or completing a slice, ensure all checks pass:
 
 ```bash
+node scripts/check-no-comments.mjs
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
