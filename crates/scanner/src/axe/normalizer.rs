@@ -49,7 +49,7 @@ pub(crate) fn normalize_response(
             let selector = if node.target.is_empty() {
                 "<unknown>".to_owned()
             } else {
-                node.target.join(" ")
+                node.target.join(" >> ")
             };
 
             let summary = node
@@ -262,5 +262,38 @@ mod tests {
         assert_eq!(map_severity(Some("moderate")), Severity::Moderate);
         assert_eq!(map_severity(Some("minor")), Severity::Minor);
         assert_eq!(map_severity(None), Severity::Minor);
+    }
+
+    #[test]
+    fn joins_multi_frame_target_selectors_with_frame_separator() -> Result<(), EngineError> {
+        let raw = r##"{
+            "contract_version": "1.0",
+            "status": "ok",
+            "violations": [
+                {
+                    "id": "button-name",
+                    "impact": "critical",
+                    "help": "Buttons must have discernible text",
+                    "description": "Ensure buttons have discernible text",
+                    "nodes": [
+                        {
+                            "target": ["iframe#checkout", "#pay-btn"],
+                            "html": "<button id=\"pay-btn\"></button>",
+                            "failure_summary": "Missing text"
+                        }
+                    ]
+                }
+            ]
+        }"##;
+
+        let parsed = parse_runner_response(raw, "")?;
+        let output = normalize_response(parsed)?;
+
+        assert_eq!(output.findings.len(), 1);
+        assert_eq!(
+            output.findings[0].element.selector,
+            "iframe#checkout >> #pay-btn"
+        );
+        Ok(())
     }
 }

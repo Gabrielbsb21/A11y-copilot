@@ -20,6 +20,7 @@ const DEFAULT_RUNNER_RELATIVE_PATH: &str = "browser/playwright-runner/src/scan.t
 const RUNNER_PATH_ENV: &str = "A11Y_RUNNER_PATH";
 const NODE_BIN_ENV: &str = "A11Y_NODE_BIN";
 const DEFAULT_TIMEOUT_SECS: u64 = 30;
+const SUBPROCESS_GRACE_PERIOD: Duration = Duration::from_secs(5);
 
 /// Configuration for [`AxeEngineAdapter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -189,10 +190,15 @@ impl AccessibilityEngine for AxeEngineAdapter {
             }
         }
 
-        let output = timeout(self.config.timeout, child.wait_with_output())
+        let outer_timeout = outer_process_timeout(self.config.timeout);
+        let output = timeout(outer_timeout, child.wait_with_output())
             .await
             .map_err(|_| {
-                warn!(timeout = ?self.config.timeout, "playwright-runner timed out; process killed");
+                warn!(
+                    timeout = ?self.config.timeout,
+                    outer_timeout = ?outer_timeout,
+                    "playwright-runner timed out; process killed"
+                );
                 EngineError::Timeout(self.config.timeout)
             })??;
 
@@ -227,6 +233,17 @@ impl AccessibilityEngine for AxeEngineAdapter {
         let payload = parse_runner_response(&stdout, &stderr)?;
         normalize_response(payload)
     }
+}
+
+fn outer_process_timeout(inner_timeout: Duration) -> Duration {
+    // Allow Playwright a bounded grace period to close Chromium cleanly and emit a
+    // structured `TIMEOUT` response before Rust hard-kills the subprocess.
+    let grace = if inner_timeout >= SUBPROCESS_GRACE_PERIOD {
+        SUBPROCESS_GRACE_PERIOD
+    } else {
+        inner_timeout
+    };
+    inner_timeout.saturating_add(grace)
 }
 
 #[cfg(test)]
@@ -437,6 +454,52 @@ mod tests {
         let result = adapter.analyze(&target).await;
 
         assert!(matches!(result, Err(EngineError::Timeout(_))));
+        Ok(())
+    }
+
+    #[test]
+    fn outer_process_timeout_adds_bounded_grace_period() {
+        assert_eq!(
+            outer_process_timeout(Duration::from_secs(30)),
+            Duration::from_secs(35)
+        );
+        assert_eq!(
+            outer_process_timeout(Duration::from_secs(5)),
+            Duration::from_secs(10)
+        );
+        assert_eq!(
+            outer_process_timeout(Duration::from_millis(150)),
+            Duration::from_millis(300)
+        );
+    }
+
+    #[test]
+    fn discover_prefers_explicit_path_and_rejects_missing_explicit_path()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let script = TempScript::new("// stub")?;
+        let discovered =
+            AxeEngineConfig::discover(Some(script.path.clone()), Duration::from_secs(12))?;
+        assert_eq!(discovered.runner_script, script.path);
+        assert_eq!(discovered.timeout, Duration::from_secs(12));
+
+        let missing = AxeEngineConfig::discover(
+            Some(PathBuf::from("/definitely/missing/a11y-runner.ts")),
+            Duration::from_secs(12),
+        );
+        assert!(matches!(missing, Err(EngineError::RunnerNotFound(_))));
+        Ok(())
+    }
+
+    #[test]
+    fn discover_finds_workspace_playwright_runner_from_ancestors()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let discovered = AxeEngineConfig::discover(None, Duration::from_secs(20))?;
+        assert!(
+            discovered
+                .runner_script
+                .ends_with(DEFAULT_RUNNER_RELATIVE_PATH)
+        );
+        assert!(discovered.runner_script.is_file());
         Ok(())
     }
 }

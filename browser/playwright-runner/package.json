@@ -9,6 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test src/contract.test.ts",
     "scan": "node src/scan.ts"
   },
   "dependencies": {

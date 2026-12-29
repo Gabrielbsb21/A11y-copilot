@@ -108,14 +108,17 @@ export function parseRunnerRequest(rawInput: string): RunnerRequest {
   }
 
   const url = record.url.trim();
-  const hasSupportedScheme =
-    url.startsWith("http://") ||
-    url.startsWith("https://") ||
-    url.startsWith("file://");
-  if (!hasSupportedScheme) {
+  const supportedPrefixes = ["https://", "http://", "file://"] as const;
+  const matchedPrefix = supportedPrefixes.find((prefix) =>
+    url.startsWith(prefix),
+  );
+  if (
+    matchedPrefix === undefined ||
+    url.slice(matchedPrefix.length).trim().length === 0
+  ) {
     throw new ContractError(
       "INVALID_REQUEST",
-      `unsupported URL scheme for '${url}' (expected http://, https://, or file://)`,
+      `unsupported or malformed URL '${url}' (expected http://, https://, or file://)`,
     );
   }
 

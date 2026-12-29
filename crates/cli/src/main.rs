@@ -87,7 +87,7 @@ impl SeverityThreshold {
 async fn main() -> ExitCode {
     let cli = Cli::parse();
 
-    let mut stdout = io::stdout().lock();
+    let mut stdout = io::stdout();
     match run(cli, &mut stdout).await {
         Ok(code) => code,
         Err(err) => {

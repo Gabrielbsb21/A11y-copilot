@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -66,9 +69,11 @@ jobs:
         working-directory: browser/playwright-runner
         run: npm ci
 
-      - name: Typecheck runner
+      - name: Typecheck and test runner contract
         working-directory: browser/playwright-runner
-        run: npm run typecheck
+        run: |
+          npm run typecheck
+          npm test
 
       - name: Install Playwright Chromium
         working-directory: browser/playwright-runner
@@ -114,3 +119,19 @@ jobs:
             }
             console.log(`E2E acceptance checks passed (${data.findings.length} findings).`);
           '
+
+          set +e
+          cargo run -q -p a11y-cli -- scan "file://${PWD}/fixtures/ambiguous-buttons.html" --fail-on serious > /dev/null
+          fail_on_status=$?
+          cargo run -q -p a11y-cli -- scan "ftp://example.com" > /dev/null 2>&1
+          invalid_url_status=$?
+          set -e
+
+          if [ "$fail_on_status" -ne 2 ]; then
+            echo "Expected exit code 2 for --fail-on serious, got $fail_on_status"
+            exit 1
+          fi
+          if [ "$invalid_url_status" -ne 1 ]; then
+            echo "Expected exit code 1 for invalid URL, got $invalid_url_status"
+            exit 1
+          fi
