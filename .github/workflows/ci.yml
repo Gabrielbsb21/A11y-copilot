@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -23,8 +26,18 @@ jobs:
           toolchain: "1.99"
           components: rustfmt, clippy
 
+      - name: Setup Node.js for mocked subprocess unit tests
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+
+      - name: Check no code comments guardrail
+        run: |
+          node --test scripts/check-no-comments.test.mjs
+          node scripts/check-no-comments.mjs
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -34,3 +47,96 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace
+
+  browser-e2e:
+    name: Browser Runner (typecheck & Playwright E2E)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: "browser/playwright-runner/package-lock.json"
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install runner dependencies
+        working-directory: browser/playwright-runner
+        run: npm ci
+
+      - name: Typecheck and test runner contract
+        working-directory: browser/playwright-runner
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Install Playwright Chromium
+        working-directory: browser/playwright-runner
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E acceptance scan against ambiguous-buttons fixture
+        run: |
+          set -euo pipefail
+          report=$(cargo run -q -p a11y-cli -- scan "file://${PWD}/fixtures/ambiguous-buttons.html" --format json)
+          printf '%s\n' "$report" | node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            if (data.schema_version !== "1.0") {
+              throw new Error(`unexpected schema_version: ${data.schema_version}`);
+            }
+            const selectors = new Set(data.findings.map((f) => f.element.selector));
+            for (const required of ["#fav-btn", "#like-btn"]) {
+              if (!selectors.has(required)) {
+                throw new Error(`missing expected finding for ${required}`);
+              }
+            }
+            if (selectors.has("#buy-btn")) {
+              throw new Error("unexpected finding for accessible #buy-btn");
+            }
+            for (const finding of data.findings.filter((f) =>
+              ["#fav-btn", "#like-btn"].includes(f.element.selector)
+            )) {
+              if (finding.category !== "missing_accessible_name") {
+                throw new Error(`unexpected category: ${finding.category}`);
+              }
+              if (!["critical", "serious"].includes(finding.severity)) {
+                throw new Error(`unexpected severity: ${finding.severity}`);
+              }
+              const hasAxeButtonName = finding.evidence.some(
+                (e) => e.engine === "axe-core" && e.rule_id === "button-name"
+              );
+              if (!hasAxeButtonName) {
+                throw new Error(`missing deterministic axe-core/button-name evidence on ${finding.element.selector}`);
+              }
+              if (finding.interpretation !== null) {
+                throw new Error("M1 findings must not populate AI interpretation");
+              }
+            }
+            console.log(`E2E acceptance checks passed (${data.findings.length} findings).`);
+          '
+
+          set +e
+          cargo run -q -p a11y-cli -- scan "file://${PWD}/fixtures/ambiguous-buttons.html" --fail-on serious > /dev/null
+          fail_on_status=$?
+          cargo run -q -p a11y-cli -- scan "ftp://example.com" > /dev/null 2>&1
+          invalid_url_status=$?
+          set -e
+
+          if [ "$fail_on_status" -ne 2 ]; then
+            echo "Expected exit code 2 for --fail-on serious, got $fail_on_status"
+            exit 1
+          fi
+          if [ "$invalid_url_status" -ne 1 ]; then
+            echo "Expected exit code 1 for invalid URL, got $invalid_url_status"
+            exit 1
+          fi

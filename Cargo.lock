@@ -20,7 +20,6 @@ dependencies = [
  "anyhow",
  "clap",
  "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -37,6 +36,7 @@ name = "a11y-reporters"
 version = "0.1.0"
 dependencies = [
  "a11y-core",
+ "serde",
  "serde_json",
  "thiserror",
 ]

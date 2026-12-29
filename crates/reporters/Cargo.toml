@@ -12,5 +12,6 @@ workspace = true
 
 [dependencies]
 a11y-core.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

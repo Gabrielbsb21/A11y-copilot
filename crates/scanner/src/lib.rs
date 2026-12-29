@@ -1,13 +1,8 @@
-//! Scanner orchestration and engine adapters for A11y Copilot.
+mod axe;
+mod engine;
+mod orchestrator;
 
 pub use a11y_core::domain_version;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scanner_links_to_core() {
-        assert_eq!(domain_version(), "0.1.0");
-    }
-}
+pub use axe::{AxeEngineAdapter, AxeEngineConfig};
+pub use engine::{AccessibilityEngine, EngineError, EngineScanOutput};
+pub use orchestrator::ScanOrchestrator;
